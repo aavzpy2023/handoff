@@ -1,0 +1,15 @@
+{
+  "name": "aavzpy2023-research",
+  "owner": {
+    "name": "aavzpy2023",
+    "url": "https://github.com/aavzpy2023"
+  },
+  "description": "Research skills by aavzpy2023",
+  "plugins": [
+    {
+      "name": "handoff",
+      "source": "./",
+      "description": "Save the session's open state to project memory, then reopen from it."
+    }
+  ]
+}

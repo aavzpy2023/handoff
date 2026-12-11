@@ -1,0 +1,14 @@
+{
+  "name": "handoff",
+  "displayName": "Handoff",
+  "version": "0.1.0",
+  "description": "Write a session's open state into project memory before the context is cleared, and reopen the next session from that note.",
+  "author": {
+    "name": "aavzpy2023",
+    "url": "https://github.com/aavzpy2023"
+  },
+  "homepage": "https://github.com/aavzpy2023/handoff",
+  "repository": "https://github.com/aavzpy2023/handoff",
+  "license": "MIT",
+  "keywords": ["context", "memory", "checkpoint", "handoff", "session", "continuity"]
+}
