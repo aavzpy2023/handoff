@@ -16,7 +16,7 @@ nothing and the next session opens already knowing where the work stood.
 /handoff
 
 # next session
-/handoff open        # or just: "¿qué quedó pendiente?"
+/handoff open        # or just: "what was pending?"
 ```
 
 ## How it works
@@ -32,7 +32,7 @@ flowchart LR
         C -->|paths| D4[files outside the project]
     end
 
-    D1 & D2 & D3 & D4 --> N[("pendientes-handoff.md<br/>+ MEMORY.md line")]
+    D1 & D2 & D3 & D4 --> N[("handoff-pending.md<br/>+ MEMORY.md line")]
     N -.->|survives the clear| R
 
     subgraph S2["Session 2"]

@@ -24,7 +24,7 @@ Pick from how the skill was called:
 One file per project, always overwritten, never accumulated:
 
 ```
-<memory_dir>/pendientes-handoff.md
+<memory_dir>/handoff-pending.md
 ```
 
 where `<memory_dir>` is this project's Claude memory folder. Derive it from the
@@ -60,7 +60,7 @@ A pending item with no verification is a guess. Check it or write it as a doubt.
 
 ### 2. Write the note
 
-Frontmatter `type: project`, `name: pendientes-handoff`, and a description that says
+Frontmatter `type: project`, `name: handoff-pending`, and a description that says
 when it was written. Body, in this order:
 
 1. **Open items**, each one actionable on its own: what to do, where, and the one fact
@@ -84,8 +84,8 @@ that one too, separately, if the session produced one.
 Add one line to `MEMORY.md` if it is not already there, never a second one:
 
 ```bash
-grep -q 'pendientes-handoff' "$mem/MEMORY.md" || printf '%s\n' \
-  '- [Pendientes (handoff <date>)](pendientes-handoff.md) — <hook>' >> "$mem/MEMORY.md"
+grep -q 'handoff-pending' "$mem/MEMORY.md" || printf '%s\n' \
+  '- [Pending (handoff <date>)](handoff-pending.md) — <hook>' >> "$mem/MEMORY.md"
 ```
 
 If the line exists, update its date and hook in place.
@@ -101,7 +101,7 @@ ending, and inventing a command that "clears the context" is not.
 
 ## Mode: open
 
-1. Read `<memory_dir>/pendientes-handoff.md`. If there is none, say so and ask what to
+1. Read `<memory_dir>/handoff-pending.md`. If there is none, say so and ask what to
    work on - do not reconstruct a handoff from the git log.
 2. **Verify before presenting.** Re-run the checks the note recorded: a file may be gone,
    a branch merged, a job finished, a repo now clean. An item already done is dropped
