@@ -36,8 +36,10 @@ flowchart LR
     N -.->|survives the clear| R
 
     subgraph S2["Session 2"]
-        R[Note loaded at start] --> V{Verify each item}
-        V -->|still true| A[Agenda]
+        R[Note loaded at start] --> F{Project changed<br/>since the stamp?}
+        F -->|no| A[Agenda]
+        F -->|yes| V{Verify what moved}
+        V -->|still true| A
         V -->|already done| X[Dropped]
         A --> W2[Work resumes]
     end
@@ -52,8 +54,8 @@ daemon, nothing to install beyond the link.
 
 | Mode | When | What it does |
 |---|---|---|
-| `save` (default) | about to clear, or stopping for the day | collects the state, verifies it against the machine, writes the note, prints the list, hands back |
-| `open` | next session, or "what was pending?" | reads the note, **re-checks every item**, presents what survived as an agenda |
+| `save` (default) | about to clear, or stopping for the day | collects the state, verifies it against the machine, writes and stamps the note, prints the list, hands back |
+| `open` | next session, or "what was pending?" | reads the note, **re-checks only what moved since it was saved**, presents what survived as an agenda; then updates the note as each item is finished |
 
 ## What goes in the note
 
@@ -69,8 +71,12 @@ Four sections, in this order — the third is the one most often left out and th
 
 - **One file per project, always overwritten.** A pile of handoffs is a log, and a log is not read.
 - **Verify, don't trust the transcript.** The conversation is wrong about anything that moved after it
-  was said: branches, jobs, files. The skill re-runs `git status`, `tmux ls` and path checks both when
-  writing the note and when reopening it.
+  was said: branches, jobs, files. The skill runs `git status`, `tmux ls` and path checks when writing
+  the note.
+- **Don't verify twice.** `save` stamps the note with the project's state: commit, working tree and
+  position against the remote, or file dates when there is no git. `open` compares it with one command
+  and skips the checks when nothing moved. Time alone would not do: a job can end in ten minutes, and a
+  project can sit still for a week. Git-ignored files are not seen.
 - **Absolute paths only.** A bare filename in a note is worthless to a session with a different working
   directory.
 - **It does not clear the context.** `/clear` is a built-in CLI command; it cannot be invoked by a skill

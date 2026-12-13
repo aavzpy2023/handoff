@@ -25,17 +25,15 @@ Pick from how the skill was called:
 A session that touches several repos writes one note per repo — each note holds only
 the work done in that repo, nothing from the others.
 
-Derive the memory folder from the repo root (not the CWD, in case the shell is in a
-subdirectory):
+`$SKILL_DIR` below is the folder that contains this `SKILL.md`. The script derives the
+note's path from the repo root (or from the folder itself when there is no git); `<mem>`
+is the folder that holds the note:
 
 ```bash
-repo=$(git -C "$PWD" rev-parse --show-toplevel 2>/dev/null || echo "$PWD")
-slug=$(printf '%s' "$repo" | sed 's/[/_]/-/g')
-mem="$HOME/.claude/projects/$slug/memory"
+bash $SKILL_DIR/scripts/handoff_state.sh path [dir]
 ```
 
-For every other repo touched during the session, derive its `mem` the same way from
-its own root.
+For every other repo touched during the session, pass that repo as `dir`.
 
 If a folder does not exist, find it instead of guessing — `ls ~/.claude/projects | grep`
 on the repo's folder name — and only create it if there is genuinely none.
@@ -48,8 +46,11 @@ automatically. That is the whole mechanism: no hook, no daemon.
 ### 1. Collect the state, do not invent it
 
 From the conversation: what was asked, what is done, what is half-done, what was
-decided and why, and every question left unanswered. Then check the machine, because
-the conversation lies about the parts that moved:
+decided and why, and every question left unanswered.
+
+If this session already saved or opened the note, run `handoff_state.sh check` first.
+On `same`, skip the checks below and add only what the conversation brought since.
+Otherwise check the machine, because the conversation lies about the parts that moved:
 
 - uncommitted work in every repository touched this session (`git status --porcelain`),
   and whether its branch is ahead of its remote (`git rev-list --left-right --count`);
@@ -99,7 +100,19 @@ grep -q 'handoff-pending' "$mem/MEMORY.md" || printf '%s\n' \
 
 If the line exists, update its date and hook in place. Never add a second line.
 
-### 4. Hand back
+### 4. Stamp it
+
+Last write to each note, once its content is final:
+
+```bash
+bash $SKILL_DIR/scripts/handoff_state.sh stamp [dir]
+```
+
+It records the date and the state of the project, so `open` can tell whether anything
+moved. Stamp only a note that matches the machine: the stamp is what lets the next
+session skip the verification.
+
+### 5. Hand back
 
 Print the open items as a short numbered list - the user is about to lose the scroll,
 so this is their last look at it - and say plainly that they can clear now.
@@ -110,19 +123,31 @@ ending, and inventing a command that "clears the context" is not.
 
 ## Mode: open
 
-Derive `mem` from the current repo root (same formula as in save mode).
+1. Run `bash $SKILL_DIR/scripts/handoff_state.sh open`. One call prints the verdict, what
+   changed, the live tmux sessions and the note. If there is no note, say so and ask what
+   to work on — do not reconstruct a handoff from the git log. If the user wants to see
+   another repo's pending items, they open a session from that repo.
+2. **Verify only what the verdict asks for.** The saving is here: the note was checked
+   against the machine when it was written.
 
-1. Read `<mem>/handoff-pending.md`. If there is none, say so and ask what to work on —
-   do not reconstruct a handoff from the git log. If the user wants to see another
-   repo's pending items, they open a session from that repo.
-2. **Verify before presenting.** Re-run the checks the note recorded: a file may be gone,
-   a branch merged, a job finished, a repo now clean. An item already done is dropped
-   with one word, not presented as pending.
+   | Verdict | What to verify |
+   |---|---|
+   | `same` | nothing; present the note as it is |
+   | `old` (unchanged, saved over 24 h ago) | only items that depend on something outside the project: a PR, a remote server, a file elsewhere |
+   | `changed` | only the items that touch the listed files or commits |
+   | `unknown` (no stamp) | every item, as the note recorded it |
+
+   Whatever the verdict, compare the jobs named in the note with the `tmux` line already
+   printed. The script does not see git-ignored files: if an item rests on one, check that
+   file when the item is started. An item already done is dropped with one word, not
+   presented as pending.
 3. Present what survived as a short agenda, most consequential first, with the blocked
    items and their pending decisions last, batched into one question.
-4. Rewrite the note as work proceeds, so a clear at any moment is safe. At minimum,
-   rewrite it before the session ends — splitting by repo if the session touched more
-   than one.
+4. **Checkpoint each finished item, in the same turn that finishes it**, so a clear at any
+   moment is safe without asking for a `save`. Edit only that item's lines (move it to
+   "Done", add what it left open) and run `stamp`, together with the turn's last commands
+   when possible. No new round of checks, no full rewrite, no checkpoint after a turn that
+   finished nothing. Another repo's items go to that repo's note.
 
 If the note is older than about a week, say its date out loud: the user may have worked
 on another machine since, and the note does not know that.
