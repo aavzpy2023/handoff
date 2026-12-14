@@ -3,7 +3,10 @@
 # projects are not verified again.
 #
 #   handoff_state.sh path  [dir]   print the note's path
-#   handoff_state.sh stamp [dir]   record the project's current state in the note
+#   handoff_state.sh stamp [--hook TEXT] [dir]
+#                                  record the project's current state in the note and
+#                                  date its MEMORY.md line; TEXT replaces the line's
+#                                  hook (adding the line if missing), "" removes it
 #   handoff_state.sh check [dir]   print the verdict, what changed, and live tmux jobs
 #   handoff_state.sh open  [dir]   check, then print the note
 #
@@ -12,10 +15,18 @@
 set -u
 
 cmd=${1:-}
-dir=${2:-$PWD}
+[ $# -gt 0 ] && shift
+hook='' hook_given=0
+if [ "$cmd" = stamp ] && [ "${1:-}" = --hook ]; then
+  [ $# -ge 2 ] || { echo "--hook needs a value (\"\" removes the line)" >&2; exit 2; }
+  hook=$2 hook_given=1
+  shift 2
+fi
+dir=${1:-$PWD}
 max_hours=${HANDOFF_MAX_HOURS:-24}
 
-dir=$(cd "$dir" 2>/dev/null && pwd) || { echo "no such directory: ${2:-}" >&2; exit 2; }
+[ -d "$dir" ] || { echo "no such directory: $dir" >&2; exit 2; }
+dir=$(cd "$dir" && pwd) || exit 2
 if root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); then kind=git; else kind=files root=$dir; fi
 
 # Claude Code names a project folder after its path, every other character as "-".
@@ -60,6 +71,30 @@ stamp_note() {
   echo "stamped $note"
 }
 
+index_note() {
+  local index tmp
+  index="$(dirname "$note")/MEMORY.md"
+  if [ ! -f "$index" ]; then
+    [ -n "$hook" ] || return 0
+    : > "$index"
+  fi
+  tmp=$(mktemp) || exit 1
+  # The hook goes through the environment: awk -v would interpret its backslashes.
+  HOOK=$(printf '%s' "$hook" | tr '\n' ' ') GIVEN=$hook_given TODAY=$(date +%F) awk '
+    function entry(text) { return "- [Pending (handoff " ENVIRON["TODAY"] ")](handoff-pending.md) — " text }
+    index($0, "](handoff-pending.md)") {
+      if (seen++) next
+      if (ENVIRON["GIVEN"] == 0) { sub(/\(handoff [0-9][^)]*\)/, "(handoff " ENVIRON["TODAY"] ")"); print }
+      else if (ENVIRON["HOOK"] != "") print entry(ENVIRON["HOOK"])
+      next
+    }
+    { print }
+    END { if (!seen && ENVIRON["HOOK"] != "") print entry(ENVIRON["HOOK"]) }
+  ' "$index" > "$tmp" && cat "$tmp" > "$index"
+  rm -f "$tmp"
+  echo "index: $(grep -F '](handoff-pending.md)' "$index" || echo 'no pending line')"
+}
+
 check() {
   local verdict=same detail='' hours='' head
   if [ ! -f "$note" ]; then echo "verdict: none ($note)"; return; fi
@@ -92,8 +127,8 @@ check() {
 
 case $cmd in
   path)  echo "$note" ;;
-  stamp) stamp_note ;;
+  stamp) stamp_note; index_note ;;
   check) check ;;
   open)  check; [ -f "$note" ] && { echo "--- $note"; cat "$note"; } ;;
-  *)     sed -n '2,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *)     sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

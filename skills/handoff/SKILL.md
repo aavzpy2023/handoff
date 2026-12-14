@@ -82,6 +82,14 @@ when it was written. Body, in this order:
 4. **Dead ends**, when something was tried and rejected: what, and why it failed.
    Cheaper to write one line than to have the next session rediscover it.
 
+**Prune as you write**, or the last two sections grow until they cost more than they save:
+
+- Drop a "Done" entry once git or the project's files already show it and no open item
+  depends on it. Being committed is not enough on its own: keep what the repo does not
+  tell, such as a decision the user settled or a question already answered.
+- Drop a dead end when the topic it belongs to is closed. If the lesson outlives the
+  topic, move it to its own memory file.
+
 Convert every relative date to an absolute one ("tomorrow" is meaningless to a reader
 a week later). Link related memories with `[[name]]`.
 
@@ -89,30 +97,24 @@ Keep each note scoped to that repo's work in flight. A standing preference, a la
 decision or an external pointer belongs in its own memory file of the proper type, not
 here — write that one too, separately, if the session produced one.
 
-### 3. Index it — in each repo's MEMORY.md
+### 3. Stamp and index it
 
-For every repo that received a note, add or update one line in that repo's `MEMORY.md`:
-
-```bash
-grep -q 'handoff-pending' "$mem/MEMORY.md" || printf '%s\n' \
-  '- [Pending (handoff <date>)](handoff-pending.md) — <hook>' >> "$mem/MEMORY.md"
-```
-
-If the line exists, update its date and hook in place. Never add a second line.
-
-### 4. Stamp it
-
-Last write to each note, once its content is final:
+Last write to each note, once its content is final, for every repo that received one:
 
 ```bash
-bash $SKILL_DIR/scripts/handoff_state.sh stamp [dir]
+bash $SKILL_DIR/scripts/handoff_state.sh stamp --hook '<what is pending, one line>' [dir]
 ```
 
-It records the date and the state of the project, so `open` can tell whether anything
-moved. Stamp only a note that matches the machine: the stamp is what lets the next
+It records the date and the state of the project in the note, so `open` can tell whether
+anything moved, and writes the note's line in that repo's `MEMORY.md`. Never edit that line
+by hand. Stamp only a note that matches the machine: the stamp is what lets the next
 session skip the verification.
 
-### 5. Hand back
+**Nothing open and nothing blocked:** pass `--hook ''`. The line goes away, so the next
+session is not sent to a note with no work in it; the note itself stays, and the next
+`stamp` with a hook brings the line back.
+
+### 4. Hand back
 
 Print the open items as a short numbered list - the user is about to lose the scroll,
 so this is their last look at it - and say plainly that they can clear now.
@@ -145,8 +147,10 @@ ending, and inventing a command that "clears the context" is not.
    items and their pending decisions last, batched into one question.
 4. **Checkpoint each finished item, in the same turn that finishes it**, so a clear at any
    moment is safe without asking for a `save`. Edit only that item's lines (move it to
-   "Done", add what it left open) and run `stamp`, together with the turn's last commands
-   when possible. No new round of checks, no full rewrite, no checkpoint after a turn that
+   "Done", add what it left open, drop the entries that closing it made prunable) and run
+   `stamp`, together with the turn's last commands when possible. Plain `stamp` keeps the
+   index line's hook and updates its date; pass `--hook` when the hook named the finished
+   item, and `--hook ''` when it was the last one, open or blocked. No new round of checks, no full rewrite, no checkpoint after a turn that
    finished nothing. Another repo's items go to that repo's note.
 
 If the note is older than about a week, say its date out loud: the user may have worked

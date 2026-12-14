@@ -70,6 +70,10 @@ Four sections, in this order — the third is the one most often left out and th
 <summary><b>Design notes</b></summary>
 
 - **One file per project, always overwritten.** A pile of handoffs is a log, and a log is not read.
+- **Pruned, not only overwritten.** "Done" and "Dead ends" lose an entry once the repo already tells it
+  and no open item needs it. When the last item closes, the `MEMORY.md` line goes too, so the next session
+  is not sent to an empty note.
+- **The index line is written by the script**, in the same call that stamps the note.
 - **Verify, don't trust the transcript.** The conversation is wrong about anything that moved after it
   was said: branches, jobs, files. The skill runs `git status`, `tmux ls` and path checks when writing
   the note.
