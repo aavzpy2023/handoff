@@ -61,7 +61,8 @@ daemon, nothing to install beyond the link.
 
 Four sections, in this order — the third is the one most often left out and the one that saves the most:
 
-1. **Open items**, each actionable alone: what, where, and the fact that makes it make sense.
+1. **Open items**, each actionable alone: what, where, and the fact that makes it make sense. When the
+   session knows how to do it, a short `how` too, signed with the model, the date, the commit and whether it was verified.
 2. **Blocked**, with the decision needed and a recommendation.
 3. **Done, so do not redo it** — stops the next session re-litigating settled work.
 4. **Dead ends** — what was tried and why it failed.
@@ -81,6 +82,10 @@ Four sections, in this order — the third is the one most often left out and th
   position against the remote, or file dates when there is no git. `open` compares it with one command
   and skips the checks when nothing moved. Time alone would not do: a job can end in ten minutes, and a
   project can sit still for a week. Git-ignored files are not seen.
+- **Trust the evidence, not the author.** A `how` that was run and whose files have not changed is followed
+  as written; any other is a hint to check. The model that wrote it is recorded but does not decide: a
+  smaller model that ran the command knows more than a larger one that guessed. What the user wrote is
+  respected, or asked about when unclear.
 - **Absolute paths only.** A bare filename in a note is worthless to a session with a different working
   directory.
 - **It does not clear the context.** `/clear` is a built-in CLI command; it cannot be invoked by a skill

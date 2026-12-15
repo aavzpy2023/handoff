@@ -75,6 +75,7 @@ when it was written. Body, in this order:
 
 1. **Open items**, each one actionable on its own: what to do, where, and the one fact
    that makes it make sense. Absolute paths, exact commands, real branch names.
+   Add the method when this session knows it (see "The method of an item").
 2. **Blocked or waiting on the user**, with the decision that is needed and the
    recommendation, so the next session can present it in one question.
 3. **Done, so do not redo it** - short. This is what stops the next session from
@@ -96,6 +97,25 @@ a week later). Link related memories with `[[name]]`.
 Keep each note scoped to that repo's work in flight. A standing preference, a lasting
 decision or an external pointer belongs in its own memory file of the proper type, not
 here — write that one too, separately, if the session produced one.
+
+#### The method of an item
+
+This session has the context loaded; the next one would spend tokens rebuilding it. When you
+know how an open item should be done, leave it under the item:
+
+```markdown
+- how: edit `/abs/path/x.py::load`, then run `make test`; caching in `y.py` fails because ...
+- by: <your exact model ID>, <YYYY-MM-DD>, commit <short HEAD>; verified: yes|no
+```
+
+- `how` is 2 to 4 lines: exact files, the command, what was tried and failed. Skip both lines
+  when the method is obvious or unknown; an invented one costs more than none.
+- `verified: yes` only if this session ran those commands or steps and saw them work. Having
+  read the code is `no`.
+- Without git, leave the commit out.
+- Carrying an item over, keep its `by` line as it is. Sign again only if you change the `how`
+  or verify it yourself.
+- Never sign what the user wrote or dictated as a method: record it as "the user asked for ...".
 
 ### 3. Stamp and index it
 
@@ -145,7 +165,19 @@ ending, and inventing a command that "clears the context" is not.
    presented as pending.
 3. Present what survived as a short agenda, most consequential first, with the blocked
    items and their pending decisions last, batched into one question.
-4. **Checkpoint each finished item, in the same turn that finishes it**, so a clear at any
+4. **When an item is started, decide how far to trust its `how`.** Trust comes from evidence,
+   not from which model signed it; the model's name is only a record.
+
+   | The item says | What to do |
+   |---|---|
+   | an instruction from the user, or a method with no `by` line | respect it; if it is ambiguous or contradicts the rest, ask, never ignore it |
+   | `verified: yes`, and its files have not changed | follow it as written, without working it out again |
+   | `verified: no`, or its files changed | a hint: check its paths and commands first, follow it if they hold, leave it if you find something better, and say why |
+
+   Files unchanged means `git diff --stat <commit> -- <files>` prints nothing. If it fails,
+   there is no commit, or git does not track a file, count them as changed. The user can edit a signed item without touching
+   its signature, so a `how` that contradicts its own item is a question for the user.
+5. **Checkpoint each finished item, in the same turn that finishes it**, so a clear at any
    moment is safe without asking for a `save`. Edit only that item's lines (move it to
    "Done", add what it left open, drop the entries that closing it made prunable) and run
    `stamp`, together with the turn's last commands when possible. Plain `stamp` keeps the
