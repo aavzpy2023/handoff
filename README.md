@@ -18,6 +18,8 @@ and opens the next session already knowing it.
 /plugin install handoff@aavzpy2023-handoff
 ```
 
+<sub>You need [Git](https://git-scm.com/downloads) installed: Claude Code uses it to download the plugin. Your own projects do not have to use it.</sub>
+
 <img src="assets/demo.gif" alt="A task with only its tests left, after a 500k-token conversation: /handoff save lists what is still open, numbered, /clear empties the conversation, /handoff open shows the same list at 7k, and the task is finished" width="820">
 
 <sub>Illustrative session: the wording is Claude's, so yours will differ. The meter counts the conversation only, not what
@@ -122,7 +124,7 @@ daemon, no service.
 
 ## Install without the plugin
 
-Clone it and link the skill, so that `git pull` updates it:
+With [Git](https://git-scm.com/downloads) installed, clone it and link the skill, so that `git pull` updates it:
 
 ```bash
 git clone https://github.com/aavzpy2023/handoff

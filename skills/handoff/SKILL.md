@@ -25,12 +25,14 @@ Pick from how the skill was called:
 A session that touches several repos writes one note per repo — each note holds only
 the work done in that repo, nothing from the others.
 
-`$SKILL_DIR` below is the folder that contains this `SKILL.md`. The script derives the
+The commands below carry the full path of this skill's folder; if one shows a variable instead, put there the folder
+that contains this `SKILL.md`. Run each as written, in a call of its own: with a variable in it, or joined to other
+commands, Claude Code cannot match it to a permission already given and asks the user again. The script derives the
 note's path from the repo root (or from the folder itself when there is no git); `<mem>`
 is the folder that holds the note:
 
 ```bash
-bash $SKILL_DIR/scripts/handoff_state.sh path [dir]
+bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh path [dir]
 ```
 
 For every other repo touched during the session, pass that repo as `dir`.
@@ -122,7 +124,7 @@ know how an open item should be done, leave it under the item:
 Last write to each note, once its content is final, for every repo that received one:
 
 ```bash
-bash $SKILL_DIR/scripts/handoff_state.sh stamp --hook '<what is pending, one line>' [dir]
+bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh stamp --hook '<what is pending, one line>' [dir]
 ```
 
 It records the date and the state of the project in the note, so `open` can tell whether
@@ -145,7 +147,7 @@ ending, and inventing a command that "clears the context" is not.
 
 ## Mode: open
 
-1. Run `bash $SKILL_DIR/scripts/handoff_state.sh open`. One call prints the verdict, what
+1. Run `bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh open`. One call prints the verdict, what
    changed, the live tmux sessions and the note. If there is no note, say so and ask what
    to work on — do not reconstruct a handoff from the git log. If the user wants to see
    another repo's pending items, they open a session from that repo.
