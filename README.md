@@ -45,7 +45,8 @@ It answers in your language. Typing `/clear` is still up to you: no skill can do
 
 ```markdown
 ## Open items
-1. Test for duplicate webhooks, in `/code/shop/tests/test_webhooks.py`. The handler already ignores repeats.
+1. Test for duplicate webhooks, in `/code/shop/tests/test_webhooks.py`.
+   The handler already ignores repeats.
    - how: copy the fixture of `test_retry`, send the same event id twice, then `make test`
    - by: claude-opus-5-5, 2026-12-18, commit 4be12c0; verified: no
 
