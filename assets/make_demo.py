@@ -43,6 +43,13 @@ LEFT = [
 ]
 PASSED = [(text.replace("[ ]", "[x]"), PROMPT) for text, _ in LEFT]
 QUESTION = ("  Keep failed events 30 or 90 days? Suggested: 30", AMBER)
+# The task itself is a checklist; what handoff prints is a numbered list, as SKILL.md asks.
+AGENDA = [
+    ("  1. Test: the same event sent twice", FG),
+    ("  2. Test: old failed events are deleted", FG),
+    ("Waiting on you", AMBER),
+    ("  3. Keep failed events 30 or 90 days? Suggested: 30", FG),
+]
 
 SCENES = [
     Scene("add retries to our webhooks, with tests", [
@@ -52,15 +59,17 @@ SCENES = [
         QUESTION,
     ], "A long task, and the tests are still missing", 500, 4500, grows=True),
     Scene("/handoff save", [
-        ("Saved to project memory:", PROMPT),
-        *DONE, *LEFT, QUESTION,
+        ("Saved to project memory. Still open:", PROMPT),
+        *AGENDA,
         ("", FG),
         ("You can /clear now.", FG),
     ], "Save where the task stands", 500, 4500),
     Scene("/clear", [], "The conversation is gone, the note is not", 0, 2400),
     Scene("/handoff open", [
-        ("From the note. Nothing moved since, so nothing was checked again:", PROMPT),
-        *DONE, *LEFT, QUESTION,
+        ("Nothing moved since the note, so nothing was checked again.", PROMPT),
+        *AGENDA,
+        ("", FG),
+        ("Already done: retries with backoff, repeated events ignored.", MUTED),
     ], "Back at the same point", 7, 5000),
     Scene("30 days, go on", [*DONE, *LEFT], "The same task goes on", 7, 1300),
     Scene("30 days, go on", [*DONE, PASSED[0], LEFT[1]], "The same task goes on", 25, 1300, typed=False),
