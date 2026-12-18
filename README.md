@@ -128,7 +128,10 @@ Clone it and link the skill, so that `git pull` updates it:
 git clone https://github.com/aavzpy2023/handoff
 mkdir -p ~/.claude/skills
 ln -s "$PWD/handoff/skills/handoff" ~/.claude/skills/handoff
+ln -s "$PWD/handoff/skills/ho" ~/.claude/skills/ho   # optional: /ho save, /ho open
 ```
+
+`/ho` is a short alias of `/handoff`. With the plugin it carries the plugin's prefix, `/handoff:ho`.
 
 Run its tests with `bash handoff/skills/handoff/scripts/tests/test_handoff_state.sh`.
 
