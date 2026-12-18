@@ -1,7 +1,7 @@
 """Regenerate assets/demo.gif, an illustrative session: the project and the replies are made up.
 
-The 45k and 50k of the context meter are typical of real sessions, measured 2026-12-18: a fresh session and one
-that has just run `/handoff open`. The 500k is an example of a long one.
+The meter counts the conversation only, not what Claude Code loads in every session (about 45k where it was measured).
+The 7k is what `/handoff open` added in real sessions, measured 2026-12-18. The other figures are examples.
 
 Usage: uv run --with pillow python assets/make_demo.py
 """
@@ -27,45 +27,49 @@ class Scene(NamedTuple):
     command: str
     reply: list[Line]
     caption: str
-    context: int
+    tokens: int
     hold: int
+    grows: bool = False  # the reply appears line by line while the meter fills
 
 
-LONG, FRESH, OPENED = 500, 45, 50
+DONE = [
+    ("  [x] Send failed webhooks again, with backoff", MUTED),
+    ("  [x] Ignore repeated events, by event id", MUTED),
+]
+LEFT = [
+    ("  [ ] Test: the same event sent twice", FG),
+    ("  [ ] Test: old failed events are deleted", FG),
+]
+QUESTION = ("  Keep failed events 30 or 90 days? Suggested: 30", AMBER)
 
 SCENES = [
-    Scene("run the webhook tests again", [
-        ("41 passed, 1 failed: test_duplicate_event", FG),
+    Scene("add retries to our webhooks, with tests", [
+        *DONE, *LEFT,
         ("", FG),
-        ("The handler ignores repeats now. The test is wrong: it sends two different ids.", FG),
-    ], "Halfway through a task, rereading it all each time", LONG, 4500),
-    Scene("/handoff", [
-        ("Checked git, tmux and the files named today. Saved to project memory.", MUTED),
+        ("Only the tests are left. Before I write them:", FG),
+        QUESTION,
+    ], "A long task, and the tests are still missing", 500, 4500, grows=True),
+    Scene("/handoff save", [
+        ("Saved to project memory:", PROMPT),
+        *DONE, *LEFT, QUESTION,
         ("", FG),
-        ("Half done", PROMPT),
-        ("  Duplicate webhooks: the handler is fixed, test_duplicate_event is not", FG),
-        ("  Next: send the same event id twice, then `make test`", FG),
-        ("", FG),
-        ("You can /clear now.", MUTED),
-    ], "Save where the task stands", LONG, 5000),
-    Scene("/clear", [], "Same task, fresh context", FRESH, 2600),
+        ("You can /clear now.", FG),
+    ], "Save where the task stands", 500, 4500),
+    Scene("/clear", [], "The conversation is gone, the note is not", 0, 2400),
     Scene("/handoff open", [
-        ("Nothing moved since the note, so nothing was checked again.", MUTED),
+        ("From the note. Nothing moved since, so nothing was checked again:", PROMPT),
+        *DONE, *LEFT, QUESTION,
+    ], "Back at the same point", 7, 5000),
+    Scene("30 days, go on", [
+        *DONE,
+        *((text.replace("[ ]", "[x]"), PROMPT) for text, _ in LEFT),
         ("", FG),
-        ("Half done", PROMPT),
-        ("  Next: in test_duplicate_event, send the same event id twice", FG),
-        ("", FG),
-        ("Already settled: the key is the provider's event id, not the timestamp.", MUTED),
-    ], "Back at the same point", OPENED, 5000),
-    Scene("go on", [
-        ("Edited tests/test_webhooks.py", MUTED),
-        ("", FG),
-        ("42 passed.", PROMPT),
-    ], "The task goes on, at a tenth of the context", OPENED, 4000),
+        ("44 passed. The task is done.", FG),
+    ], "Same task, finished in a light conversation", 20, 4500, grows=True),
 ]
 
 
-def frame(lines: list[Line], caption: str, context: int, font: ImageFont.FreeTypeFont) -> Image.Image:
+def frame(lines: list[Line], caption: str, tokens: int, font: ImageFont.FreeTypeFont) -> Image.Image:
     cell = font.getlength("M")
     width = PAD * 2 + int(cell * COLS)
     body = PAD * 2 + ROWS * LEADING
@@ -77,12 +81,13 @@ def frame(lines: list[Line], caption: str, context: int, font: ImageFont.FreeTyp
     draw.rectangle((0, body, width, body + FOOTER), fill=FOOTER_BG)
     text_y = body + (FOOTER - LEADING) // 2
     draw.text((PAD, text_y), caption, font=font, fill=FG)
-    color = AMBER if context > METER_MAX // 2 else PROMPT
+    color = AMBER if tokens > METER_MAX // 2 else PROMPT
     meter = int(cell * METER_COLS)
     left, top = width - PAD - meter, body + FOOTER // 2 - 5
     draw.rectangle((left, top, left + meter, top + 10), fill=BG)
-    draw.rectangle((left, top, left + meter * context // METER_MAX, top + 10), fill=color)
-    label = f"context {context}k"
+    if tokens:
+        draw.rectangle((left, top, left + meter * tokens // METER_MAX, top + 10), fill=color)
+    label = f"conversation {tokens}k" if tokens else "conversation 0"
     draw.text((left - cell - font.getlength(label), text_y), label, font=font, fill=color)
     return img
 
@@ -92,21 +97,22 @@ def main() -> None:
     frames: list[Image.Image] = []
     durations: list[int] = []
 
-    def add(lines: list[Line], caption: str, context: int, duration: int) -> None:
-        frames.append(frame(lines, caption, context, font))
+    def add(lines: list[Line], caption: str, tokens: int, duration: int) -> None:
+        frames.append(frame(lines, caption, tokens, font))
         durations.append(duration)
 
-    caption, context = SCENES[0].caption, SCENES[0].context
+    caption, tokens = "A new task", 0
     for scene in SCENES:
         for k in range(len(scene.command) + 1):
-            add([("> " + scene.command[:k] + "▌", PROMPT)], caption, context, 60)
+            add([("> " + scene.command[:k] + "▌", PROMPT)], caption, tokens, 50)
         lines = [("> " + scene.command, PROMPT), ("", FG), *scene.reply]
-        if scene.context < context:
-            steps = 12
+        if scene.tokens != tokens:
+            steps = 18 if scene.grows else 10
             for k in range(1, steps):
-                add(lines, scene.caption, context - (context - scene.context) * k // steps, 50)
-        caption, context = scene.caption, scene.context
-        add(lines, caption, context, scene.hold)
+                shown = 2 + len(scene.reply) * k // steps if scene.grows else 1
+                add(lines[:shown], scene.caption, tokens + (scene.tokens - tokens) * k // steps, 150 if scene.grows else 50)
+        caption, tokens = scene.caption, scene.tokens
+        add(lines, caption, tokens, scene.hold)
     frames[0].save(OUT, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True, disposal=1)
     print(f"{OUT} - {len(frames)} frames, {sum(durations) / 1e3:.0f} s, {OUT.stat().st_size / 1e3:.0f} kB")
 
