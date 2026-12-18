@@ -1,23 +1,65 @@
-# Handoff
+<div align="center">
+
+# 🤝 Handoff
+
+### Clear the context. Keep the thread.
+
+A Claude Code skill that writes down where the work stands before you clear,
+and opens the next session already knowing it.
 
 ![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-D97757?style=flat)
-![Format](https://img.shields.io/badge/format-Markdown-083fa1?style=flat)
 ![Shell](https://img.shields.io/badge/shell-bash-4EAA25?style=flat&logo=gnubash&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-success?style=flat)
-![Memory](https://img.shields.io/badge/storage-project%20memory-6f42c1?style=flat)
+[![tests](https://github.com/aavzpy2023/handoff/actions/workflows/tests.yml/badge.svg)](https://github.com/aavzpy2023/handoff/actions/workflows/tests.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue?style=flat)
 
-Clearing the context loses the thread, so people keep stale sessions alive instead — and pay for every
-token of them. This skill writes the session's open state into project memory first, so clearing costs
-nothing and the next session opens already knowing where the work stood.
-
-```bash
-# before you clear
-/handoff
-
-# next session
-/handoff open        # or just: "what was pending?"
+```text
+/plugin marketplace add aavzpy2023/handoff
+/plugin install handoff@aavzpy2023-handoff
 ```
+
+<img src="assets/demo.gif" alt="A session saved with /handoff, cleared with /clear, and picked up with /handoff open" width="820">
+
+<sub>Illustrative session. The wording is Claude's, so yours will differ.</sub>
+
+</div>
+
+---
+
+## Why
+
+Clearing the context loses the thread, so people keep stale sessions alive instead, and pay for every token of them.
+With the open work saved in the project's memory, clearing is safe and a fresh session starts from a short note
+instead of a long conversation.
+
+## Use
+
+| When | Type | What happens |
+|---|---|---|
+| Before you clear, or at the end of the day | `/handoff` | Claude collects what is open, checks it against your machine and saves one note |
+| In the next session | `/handoff open`, or *"what was pending?"* | It reads the note, checks again **only what moved**, and gives you a short agenda |
+
+It answers in your language. Typing `/clear` is still up to you: no skill can do it.
+
+## What the note looks like
+
+```markdown
+## Open items
+1. Test for duplicate webhooks, in `/code/shop/tests/test_webhooks.py`. The handler already ignores repeats.
+   - how: copy the fixture of `test_retry`, send the same event id twice, then `make test`
+   - by: claude-opus-5-5, 2026-12-18, commit 4be12c0; verified: no
+
+## Waiting on the user
+- Keep failed events 30 or 90 days? Recommended: 30, it covers the refund window.
+
+## Done, so do not redo it
+- Retries use the provider's event id as the key. Decided; do not reopen.
+
+## Dead ends
+- Deduplicating by timestamp: two real events can share one.
+```
+
+The last two sections are the ones most often left out, and they stop the next session from going over settled work.
 
 ## How it works
 
@@ -25,86 +67,54 @@ nothing and the next session opens already knowing where the work stood.
 flowchart LR
     subgraph S1["Session 1"]
         W[Work in flight] --> H["/handoff"]
-        H --> C{Collect}
-        C -->|conversation| D1[decisions, doubts]
-        C -->|git status| D2[uncommitted work]
-        C -->|tmux ls| D3[live jobs]
-        C -->|paths| D4[files outside the project]
+        H --> C{Collect<br/>and check}
+        C --> D1[decisions and doubts]
+        C --> D2[uncommitted work]
+        C --> D3[live tmux jobs]
+        C --> D4[files outside the project]
     end
 
-    D1 & D2 & D3 & D4 --> N[("handoff-pending.md<br/>+ MEMORY.md line")]
-    N -.->|survives the clear| R
+    D1 & D2 & D3 & D4 --> N[("one note in<br/>project memory")]
+    N -.->|survives /clear| R
 
     subgraph S2["Session 2"]
-        R[Note loaded at start] --> F{Project changed<br/>since the stamp?}
+        R["/handoff open"] --> F{Anything moved<br/>since the note?}
         F -->|no| A[Agenda]
-        F -->|yes| V{Verify what moved}
-        V -->|still true| A
-        V -->|already done| X[Dropped]
+        F -->|yes| V[Check only that] --> A
         A --> W2[Work resumes]
     end
-
-    H -.->|"user types /clear"| S2
 ```
 
-The note is an ordinary memory file, so the next session loads its index line on its own. No hook, no
-daemon, nothing to install beyond the link.
+The note is an ordinary Claude Code memory file, so the next session sees its line in the index on its own. No hook, no
+daemon, no service.
 
-## The two modes
-
-| Mode | When | What it does |
-|---|---|---|
-| `save` (default) | about to clear, or stopping for the day | collects the state, verifies it against the machine, writes and stamps the note, prints the list, hands back |
-| `open` | next session, or "what was pending?" | reads the note, **re-checks only what moved since it was saved**, presents what survived as an agenda; then updates the note as each item is finished |
-
-## What goes in the note
-
-Four sections, in this order — the third is the one most often left out and the one that saves the most:
-
-1. **Open items**, each actionable alone: what, where, and the fact that makes it make sense. When the
-   session knows how to do it, a short `how` too, signed with the model, the date, the commit and whether it was verified.
-2. **Blocked**, with the decision needed and a recommendation.
-3. **Done, so do not redo it** — stops the next session re-litigating settled work.
-4. **Dead ends** — what was tried and why it failed.
+- **Checked, not guessed.** The conversation is wrong about anything that moved after it was said. Branches, jobs and
+  paths are read from the machine when the note is written.
+- **Not checked twice.** The note is stamped with the state of the project. If nothing moved, `open` goes straight to
+  the agenda.
+- **One note per project, always overwritten.** A pile of handoffs is a log, and nobody reads a log.
 
 <details>
 <summary><b>Design notes</b></summary>
 
-- **One file per project, always overwritten.** A pile of handoffs is a log, and a log is not read.
-- **Pruned, not only overwritten.** "Done" and "Dead ends" lose an entry once the repo already tells it
-  and no open item needs it. When the last item closes, the `MEMORY.md` line goes too, so the next session
-  is not sent to an empty note.
-- **The index line is written by the script**, in the same call that stamps the note.
-- **Verify, don't trust the transcript.** The conversation is wrong about anything that moved after it
-  was said: branches, jobs, files. The skill runs `git status`, `tmux ls` and path checks when writing
-  the note.
-- **Don't verify twice.** `save` stamps the note with the project's state: commit, working tree and
-  position against the remote, or file dates when there is no git. `open` compares it with one command
-  and skips the checks when nothing moved. Time alone would not do: a job can end in ten minutes, and a
-  project can sit still for a week. Git-ignored files are not seen.
-- **Trust the evidence, not the author.** A `how` that was run and whose files have not changed is followed
-  as written; any other is a hint to check. The model that wrote it is recorded but does not decide: a
-  smaller model that ran the command knows more than a larger one that guessed. What the user wrote is
+- **The stamp** holds the commit, the working tree and the position against the remote, or file dates when there is no
+  git. Time alone would not do: a job can end in ten minutes, and a project can sit still for a week. Git-ignored files
+  are not seen.
+- **Pruned, not only overwritten.** "Done" and "Dead ends" lose an entry once the repo already tells it and no open
+  item needs it. When the last item closes, the line in `MEMORY.md` goes too, so the next session is not sent to an
+  empty note.
+- **Trust the evidence, not the author.** A `how` that was run and whose files have not changed is followed as written;
+  any other is a hint to check. The model that wrote it is recorded but does not decide. What the user wrote is
   respected, or asked about when unclear.
-- **Absolute paths only.** A bare filename in a note is worthless to a session with a different working
-  directory.
-- **It does not clear the context.** `/clear` is a built-in CLI command; it cannot be invoked by a skill
-  or from a shell. The skill ends by asking the user to type it, which is the honest ending.
-- **It is not a search tool.** `claude-brain` searches every past session; this carries a single baton
-  between two.
+- **Updated as you go.** After `open`, each finished item is moved to "Done" in the same turn, so you can clear at any
+  moment.
+- **Absolute paths only.** A bare filename is worthless to a session with a different working directory.
 
 </details>
 
-## Install
+## Install without the plugin
 
-As a plugin, inside Claude Code:
-
-```text
-/plugin marketplace add aavzpy2023/handoff
-/plugin install handoff@aavzpy2023-handoff
-```
-
-Or clone it and link the skill, so that `git pull` updates it:
+Clone it and link the skill, so that `git pull` updates it:
 
 ```bash
 git clone https://github.com/aavzpy2023/handoff
@@ -112,6 +122,16 @@ mkdir -p ~/.claude/skills
 ln -s "$PWD/handoff/skills/handoff" ~/.claude/skills/handoff
 ```
 
+Run its tests with `bash handoff/skills/handoff/scripts/tests/test_handoff_state.sh`.
+
+## Works well with
+
+| | | |
+|---|---|---|
+| 🤝 | **Handoff** | Carries the open work from one session to the next |
+| 🧠 | [**ClaudeBrain**](https://github.com/aavzpy2023/ClaudeBrain) | Archives every session word for word, and finds any of them later |
+| 🔗 | [**claude-skills-sync**](https://github.com/aavzpy2023/claude-skills-sync) | Keeps your skills installed and up to date on every computer |
+
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE)
