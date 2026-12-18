@@ -30,6 +30,7 @@ class Scene(NamedTuple):
     tokens: int
     hold: int
     grows: bool = False  # the reply appears line by line while the meter fills
+    typed: bool = True  # False: the previous command is still running
 
 
 DONE = [
@@ -40,6 +41,7 @@ LEFT = [
     ("  [ ] Test: the same event sent twice", FG),
     ("  [ ] Test: old failed events are deleted", FG),
 ]
+PASSED = [(text.replace("[ ]", "[x]"), PROMPT) for text, _ in LEFT]
 QUESTION = ("  Keep failed events 30 or 90 days? Suggested: 30", AMBER)
 
 SCENES = [
@@ -60,12 +62,13 @@ SCENES = [
         ("From the note. Nothing moved since, so nothing was checked again:", PROMPT),
         *DONE, *LEFT, QUESTION,
     ], "Back at the same point", 7, 5000),
+    Scene("30 days, go on", [*DONE, *LEFT], "The same task goes on", 7, 1300),
+    Scene("30 days, go on", [*DONE, PASSED[0], LEFT[1]], "The same task goes on", 25, 1300, typed=False),
     Scene("30 days, go on", [
-        *DONE,
-        *((text.replace("[ ]", "[x]"), PROMPT) for text, _ in LEFT),
+        *DONE, *PASSED,
         ("", FG),
         ("44 passed. The task is done.", FG),
-    ], "Same task, finished in a light conversation", 20, 4500, grows=True),
+    ], "Same task, finished in a light conversation", 40, 4500, typed=False),
 ]
 
 
@@ -102,15 +105,18 @@ def main() -> None:
         durations.append(duration)
 
     caption, tokens = "A new task", 0
+    lines: list[Line] = []
     for scene in SCENES:
-        for k in range(len(scene.command) + 1):
-            add([("> " + scene.command[:k] + "▌", PROMPT)], caption, tokens, 50)
-        lines = [("> " + scene.command, PROMPT), ("", FG), *scene.reply]
+        if scene.typed:
+            for k in range(len(scene.command) + 1):
+                add([("> " + scene.command[:k] + "▌", PROMPT)], caption, tokens, 50)
+        before, lines = lines, [("> " + scene.command, PROMPT), ("", FG), *scene.reply]
         if scene.tokens != tokens:
-            steps = 18 if scene.grows else 10
+            steps, pause = (18, 150) if scene.grows else (10, 50) if scene.typed else (15, 100)
             for k in range(1, steps):
-                shown = 2 + len(scene.reply) * k // steps if scene.grows else 1
-                add(lines[:shown], scene.caption, tokens + (scene.tokens - tokens) * k // steps, 150 if scene.grows else 50)
+                if scene.typed:
+                    before = lines[:2 + len(scene.reply) * k // steps] if scene.grows else lines[:1]
+                add(before, scene.caption, tokens + (scene.tokens - tokens) * k // steps, pause)
         caption, tokens = scene.caption, scene.tokens
         add(lines, caption, tokens, scene.hold)
     frames[0].save(OUT, save_all=True, append_images=frames[1:], duration=durations, loop=0, optimize=True, disposal=1)
