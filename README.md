@@ -18,9 +18,9 @@ and opens the next session already knowing it.
 /plugin install handoff@aavzpy2023-handoff
 ```
 
-<img src="assets/demo.gif" alt="A session saved with /handoff, cleared with /clear, and picked up with /handoff open" width="820">
+<img src="assets/demo.gif" alt="Halfway through a task with 500k of context: /handoff saves where it stands, /clear drops the context to 45k, and /handoff open carries on with the same task at 50k" width="820">
 
-<sub>Illustrative session. The wording is Claude's, so yours will differ.</sub>
+<sub>Illustrative session. The wording is Claude's, so yours will differ. The 45k and 50k are typical of real sessions.</sub>
 
 </div>
 
@@ -32,11 +32,17 @@ Clearing the context loses the thread, so people keep stale sessions alive inste
 With the open work saved in the project's memory, clearing is safe and a fresh session starts from a short note
 instead of a long conversation.
 
+**You do not have to wait for a new task.** The usual advice is to clear between tasks, because clearing in the middle
+of one loses the half-done part. The note keeps that part: what is done, the next step and what was already ruled out.
+So when one task has run long, save, clear and carry on with it.
+
+It pays off in long sessions. Saving and reopening cost tokens too, so in a short one just keep going.
+
 ## Use
 
 | When | Type | What happens |
 |---|---|---|
-| Before you clear, or at the end of the day | `/handoff` | Claude collects what is open, checks it against your machine and saves one note |
+| When a task has run long, before you clear, or at the end of the day | `/handoff` | Claude collects what is open, checks it against your machine and saves one note |
 | In the next session | `/handoff open`, or *"what was pending?"* | It reads the note, checks again **only what moved**, and gives you a short agenda |
 
 It answers in your language. Typing `/clear` is still up to you: no skill can do it.
