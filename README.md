@@ -97,14 +97,20 @@ Four sections, in this order — the third is the one most often left out and th
 
 ## Install
 
-Linked like every other skill in this setup — one repo per skill, linked into `~/.claude/skills/`:
+As a plugin, inside Claude Code:
 
-```bash
-ln -s "$PWD/skills/handoff" ~/.claude/skills/handoff
+```text
+/plugin marketplace add aavzpy2023/handoff
+/plugin install handoff@aavzpy2023-handoff
 ```
 
-Or, with [skills-sync](https://github.com/aavzpy2023/skills-sync), add the row to `skills.tsv` and run
-`skills-sync install`.
+Or clone it and link the skill, so that `git pull` updates it:
+
+```bash
+git clone https://github.com/aavzpy2023/handoff
+mkdir -p ~/.claude/skills
+ln -s "$PWD/handoff/skills/handoff" ~/.claude/skills/handoff
+```
 
 ## License
 
