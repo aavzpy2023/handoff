@@ -196,7 +196,7 @@ find_item() {
     return
   fi
   [ "$mode" = some ] && echo "(partial matches: not every word was found)"
-  [ -n "$in_done" ] && printf 'finished (newest last):\n%s\n' "$in_done"
+  [ -n "$in_done" ] && printf 'finished (newest last); answer from these, and ask the user before redoing one:\n%s\n' "$in_done"
   [ -n "$in_note" ] && printf 'in the note:\n%s\n' "$in_note"
   return 0
 }

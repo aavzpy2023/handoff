@@ -117,8 +117,15 @@ bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh done <tag> '<what was done; co
 ```
 
 - One line. Start it with `decided:` or `rejected:` when that is what happened, and give the reason.
+- Name the evidence (file, commit, command) and claim no more than it covers: "none of the 40 IDs in
+  `removed.txt` is in the export", not "there are none left". A later session repeats the check when the line gives it no reason to stop.
+- The tag names the matter, never the kind of entry: `[sampling-seed]`, not `[dead-end]`. The newest line of a tag is
+  the one that counts, so a tag shared by unrelated matters hides all but the last.
 - Then delete **everything** the note says about that item. The command lists the lines that
   still carry the tag; older entries on the same matter may have no tag, so look for them too.
+- **If the project keeps its own record, write there first**, in its format, before `stamp`: "Decisions" in `paper_idea.md`,
+  `data_sources.md` for the origin of a dataset or result, a folder of decision records. The log line then names the matter
+  and the file, without repeating it. Add only what was settled in the session. Do not create such a file from here.
 - What it left open stays in the note as an item of its own.
 - Never edit or delete a line of the log: if something changes, add another with the same tag
   (`reopened: ...`), and the newest one is the one that counts. The exception is a secret or
@@ -239,10 +246,17 @@ bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh find '<tag or words>' [dir]
 
 | It finds | What to do |
 |---|---|
-| only finished lines | take it as done and say so, with its date. The newest line of a tag counts. Check only if its files changed since, or something in front of you contradicts it |
+| only finished lines | take it as done and say so, with its date. The newest line of a tag counts. Check only if its files changed since, something in front of you contradicts it, or its evidence does not cover what is asked |
 | only the note | it is open: the note says how far it got |
 | both | the newest line says `reopened`, or the note was not cleaned: settle which, and fix the note |
 | nothing | not proof that it was not done, since it may never have been logged: check on the machine, and if it was done, log it |
+
+**The user asks for something the log gives as finished or rejected:** answer with what the line says, its date and its
+reason, and ask whether to reopen it. Do that before reading old sessions, files or other machines, even when the request
+says "try": the user may not remember that it was settled. If the user already said to do it again, do it.
+
+**Checked again anyway:** log the result in the same turn, under the same tag, with the method and its limit. Otherwise the
+next session repeats it.
 
 ## What this skill does not do
 

@@ -91,6 +91,7 @@ bash "$script" done only-a-tag >/dev/null 2>&1; [ $? = 2 ] && echo "ok   done: t
 bash "$script" find ' ' "$fresh" >/dev/null 2>&1; [ $? = 2 ] && echo "ok   find: words required" || { echo "FAIL words required"; fails=$((fails + 1)); }
 out=$(hs find 'STEP-14')
 has "find: finished, any case" "$out" "[step-14] validated"
+has "find: finished items say to ask before redoing" "$out" "ask the user before redoing"
 has "find: also shows what the note keeps" "$out" "in the note:"
 has "find: words spread over an item's lines" "$(hs find 'sales full')" "6: ### [figs]"
 hasnt "find: every word found means no partial label" "$(hs find 'sales full')" "partial"
