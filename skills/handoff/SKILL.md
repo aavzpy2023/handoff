@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write the session's open state into project memory as a handoff note so the context can be cleared without losing the thread, and reopen from that note in the next session. Use it when the user is about to clear the context, asks to write down what is left, wants a checkpoint or a handoff before stopping, or starts a session asking what was pending - "/handoff", "anota lo que queda", "voy a hacer clear", "guarda el estado antes de limpiar", "qué quedó pendiente", "retoma lo pendiente". Not for saving a durable preference or decision (that is an ordinary memory write), and not for recalling arbitrary past sessions (that is claude-brain).
+description: Write the session's open state into project memory as a handoff note so the context can be cleared without losing the thread, and reopen from that note in the next session. Use it when the user is about to clear the context, asks to write down what is left, wants a checkpoint or a handoff before stopping, or starts a session asking what was pending, or asks whether something was already done - "/handoff", "anota lo que queda", "voy a hacer clear", "guarda el estado antes de limpiar", "qué quedó pendiente", "retoma lo pendiente", "eso ya se hizo?". Not for saving a durable preference or decision (that is an ordinary memory write), and not for recalling arbitrary past sessions (that is claude-brain).
 ---
 
 # Handoff
@@ -19,11 +19,26 @@ Pick from how the skill was called:
   Also the right mode when the session opens and the handoff note's own date is
   recent: read it before proposing any work.
 
-## Where the note lives
+In either mode, and at any point of the session, "is X already done?" has its own answer:
+see "Is it already done?" below.
 
-**One note per project, always overwritten, never accumulated.**
-A session that touches several repos writes one note per repo — each note holds only
-the work done in that repo, nothing from the others.
+## Two files
+
+| File | Holds | Read |
+|---|---|---|
+| `handoff-pending.md`, the note | what is open and what is blocked | whole, at every `open` |
+| `handoff-done.md`, the done log | one dated line per finished, settled or rejected item | by search, never whole |
+
+**An item lives in one of them, never in both.** A note that says "X is finished" in one
+place and "X is running" in another makes the next session check X again, and that is the
+cost this skill exists to avoid.
+
+Each item carries a **tag**, a short fixed name in brackets such as `[csv-export]`, the same in
+both files. It is what makes the search work when the item is later described in other words.
+
+**The note is always overwritten, never accumulated; the done log only grows.**
+There is one pair per project. A session that touches several repos writes one note per repo —
+each note holds only the work done in that repo, nothing from the others.
 
 The commands below carry the full path of this skill's folder; if one shows a variable instead, put there the folder
 that contains this `SKILL.md`. Run each as written, in a call of its own: with a variable in it, or joined to other
@@ -75,23 +90,44 @@ For each repo that has items, write `<mem>/handoff-pending.md`:
 Frontmatter `type: project`, `name: handoff-pending`, and a description that says
 when it was written. Body, in this order:
 
-1. **Open items**, each one actionable on its own: what to do, where, and the one fact
-   that makes it make sense. Absolute paths, exact commands, real branch names.
+1. **Open items**, each under a heading with its tag (`### [csv-export] Export the report as CSV`) and
+   actionable on its own: what to do, where, and the one fact that makes it make sense.
+   Absolute paths, exact commands, real branch names. What was tried and failed on an item
+   that is still open stays with it.
    Add the method when this session knows it (see "The method of an item").
 2. **Blocked or waiting on the user**, with the decision that is needed and the
    recommendation, so the next session can present it in one question.
-3. **Done, so do not redo it** - short. This is what stops the next session from
-   re-litigating settled work, and it is the half most often left out.
-4. **Dead ends**, when something was tried and rejected: what, and why it failed.
-   Cheaper to write one line than to have the next session rediscover it.
 
-**Prune as you write**, or the last two sections grow until they cost more than they save:
+Nothing finished stays here: no "Done" section, no "DONE" in front of an open item.
 
-- Drop a "Done" entry once git or the project's files already show it and no open item
-  depends on it. Being committed is not enough on its own: keep what the repo does not
-  tell, such as a decision the user settled or a question already answered.
-- Drop a dead end when the topic it belongs to is closed. If the lesson outlives the
-  topic, move it to its own memory file.
+**When the state of an item changes, rewrite the item; do not add a second entry above it.**
+Before stamping, look for entries that contradict each other ("launched" and "finished",
+"not written" and "written") and keep only the true one.
+
+**Keep the note under 12 KB.** `stamp` and `open` print a `size:` line past that, because a
+longer note is cut when it is printed and the reader misses its end. Move finished items out,
+and move long detail to the file it belongs to or to its own memory file, leaving the path.
+
+#### Closing an item
+
+Finished, settled by the user, or tried and rejected, it goes to the done log:
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh done <tag> '<what was done; commit; where the result is>' [dir]
+```
+
+- One line. Start it with `decided:` or `rejected:` when that is what happened, and give the reason.
+- Then delete **everything** the note says about that item. The command lists the lines that
+  still carry the tag; older entries on the same matter may have no tag, so look for them too.
+- What it left open stays in the note as an item of its own.
+- Never edit or delete a line of the log: if something changes, add another with the same tag
+  (`reopened: ...`), and the newest one is the one that counts. The exception is a secret or
+  personal data that slipped in: remove it.
+
+**A note from before the done log** has "Done" and "Dead ends" sections. At the next `save`,
+turn each entry into one line of the log, with its own date if it gives one (many at once: write
+them into the file, in the same format). Detail that is recorded nowhere else goes to its own
+memory file first, and the line names it. Then remove both sections.
 
 Convert every relative date to an absolute one ("tomorrow" is meaningless to a reader
 a week later). Link related memories with `[[name]]`.
@@ -161,6 +197,9 @@ ending, and inventing a command that "clears the context" is not.
    | `changed` | only the items that touch the listed files or commits |
    | `unknown` (no stamp) | every item, as the note recorded it |
 
+   A `size:` line means the printed note may be cut: read the file itself to the end, and
+   offer to prune it.
+
    Whatever the verdict, compare the jobs named in the note with the `tmux` line already
    printed. The script does not see git-ignored files: if an item rests on one, check that
    file when the item is started. An item already done is dropped with one word, not
@@ -180,8 +219,8 @@ ending, and inventing a command that "clears the context" is not.
    there is no commit, or git does not track a file, count them as changed. The user can edit a signed item without touching
    its signature, so a `how` that contradicts its own item is a question for the user.
 5. **Checkpoint each finished item, in the same turn that finishes it**, so a clear at any
-   moment is safe without asking for a `save`. Edit only that item's lines (move it to
-   "Done", add what it left open, drop the entries that closing it made prunable) and run
+   moment is safe without asking for a `save`. Close it as in "Closing an item": `done`, delete
+   its lines from the note, add what it left open. Then run
    `stamp`, together with the turn's last commands when possible. Plain `stamp` keeps the
    index line's hook and updates its date; pass `--hook` when the hook named the finished
    item, and `--hook ''` when it was the last one, open or blocked. No new round of checks, no full rewrite, no checkpoint after a turn that
@@ -189,6 +228,21 @@ ending, and inventing a command that "clears the context" is not.
 
 If the note is older than about a week, say its date out loud: the user may have worked
 on another machine since, and the note does not know that.
+
+## Is it already done?
+
+Before checking on the machine whether something was done, and before proposing to do it, search:
+
+```bash
+bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh find '<tag or words>' [dir]
+```
+
+| It finds | What to do |
+|---|---|
+| only finished lines | take it as done and say so, with its date. The newest line of a tag counts. Check only if its files changed since, or something in front of you contradicts it |
+| only the note | it is open: the note says how far it got |
+| both | the newest line says `reopened`, or the note was not cleaned: settle which, and fix the note |
+| nothing | not proof that it was not done, since it may never have been logged: check on the machine, and if it was done, log it |
 
 ## What this skill does not do
 

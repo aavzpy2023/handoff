@@ -48,28 +48,34 @@ It pays off in long sessions. Saving and reopening cost tokens too, so in a shor
 | When a task has run long, before you clear, or at the end of the day | `/handoff save`, or just `/handoff` | Claude collects what is open, checks it against your machine and saves one note |
 | In the next session | `/handoff open`, or *"what was pending?"* | It reads the note, checks again **only what moved**, and gives you a short agenda |
 
+| At any moment | *"is X already done?"* | It searches the finished items first, instead of checking everything again |
+
 It answers in your language. Typing `/clear` is still up to you: no skill can do it.
 
-## What the note looks like
+## What it writes
+
+The **note** holds only what is open. It is short, and `open` reads all of it:
 
 ```markdown
 ## Open items
-1. Test for duplicate webhooks, in `/code/shop/tests/test_webhooks.py`.
-   The handler already ignores repeats.
-   - how: copy the fixture of `test_retry`, send the same event id twice, then `make test`
-   - by: claude-opus-5-5, 2026-12-18, commit 4be12c0; verified: no
+### [dup-webhooks] Test for duplicate webhooks, in `/code/shop/tests/test_webhooks.py`
+The handler already ignores repeats.
+- how: copy the fixture of `test_retry`, send the same event id twice, then `make test`
+- by: claude-opus-5-5, 2026-12-18, commit 4be12c0; verified: no
 
 ## Waiting on the user
-- Keep failed events 30 or 90 days? Recommended: 30, it covers the refund window.
-
-## Done, so do not redo it
-- Retries use the provider's event id as the key. Decided; do not reopen.
-
-## Dead ends
-- Deduplicating by timestamp: two real events can share one.
+- [retention] Keep failed events 30 or 90 days? Recommended: 30, it covers the refund window.
 ```
 
-The last two sections are the ones most often left out, and they stop the next session from going over settled work.
+The **done log** holds the rest, one line each. It is searched, not read, so it can grow for months:
+
+```markdown
+- 2026-12-17 [retry-key] decided: retries use the provider's event id as the key
+- 2026-12-17 [dedup-time] rejected: deduplicating by timestamp, two real events can share one
+- 2026-12-18 [retries] retries with backoff; commit 4be12c0
+```
+
+It is the half most often left out, and it stops the next session from going over settled work.
 
 ## How it works
 
@@ -84,7 +90,8 @@ flowchart LR
         C --> D4[files outside the project]
     end
 
-    D1 & D2 & D3 & D4 --> N[("one note in<br/>project memory")]
+    D1 & D2 & D3 & D4 --> N[("note:<br/>what is open")]
+    W -->|item finished| L[("done log:<br/>one line each")]
     N -.->|survives /clear| R
 
     subgraph S2["Session 2"]
@@ -93,16 +100,18 @@ flowchart LR
         F -->|yes| V[Check only that] --> A
         A --> W2[Work resumes]
     end
+    L -.->|searched when asked<br/>if something is done| W2
 ```
 
-The note is an ordinary Claude Code memory file, so the next session sees its line in the index on its own. No hook, no
+Both are ordinary Claude Code memory files, so the next session sees their lines in the index on its own. No hook, no
 daemon, no service.
 
 - **Checked, not guessed.** The conversation is wrong about anything that moved after it was said. Branches, jobs and
   paths are read from the machine when the note is written.
 - **Not checked twice.** The note is stamped with the state of the project. If nothing moved, `open` goes straight to
   the agenda.
-- **One note per project, always overwritten.** A pile of handoffs is a log, and nobody reads a log.
+- **One note per project, always overwritten.** What is finished leaves it for the done log, so the note never says that
+  something is both running and finished.
 
 <details>
 <summary><b>Design notes</b></summary>
@@ -110,13 +119,17 @@ daemon, no service.
 - **The stamp** holds the commit, the working tree and the position against the remote, or file dates when there is no
   git. Time alone would not do: a job can end in ten minutes, and a project can sit still for a week. Git-ignored files
   are not seen.
-- **Pruned, not only overwritten.** "Done" and "Dead ends" lose an entry once the repo already tells it and no open
-  item needs it. When the last item closes, the line in `MEMORY.md` goes too, so the next session is not sent to an
-  empty note.
+- **Two files, because they are read differently.** With everything in one, a real note reached 126 KB: it was cut when
+  printed, and it still listed finished work as open, so each session checked it again. The script now warns past 12 KB
+  (`HANDOFF_MAX_KB` changes it).
+- **Tags tie them together.** `handoff_state.sh done` logs an item and shows the lines of the note that still carry its
+  tag; `find` searches both files. The log only grows: a change is a new line, and the newest one counts.
+- **Nothing open, nothing announced.** When the last item closes, the note's line in `MEMORY.md` goes too, so the next
+  session is not sent to an empty note.
 - **Trust the evidence, not the author.** A `how` that was run and whose files have not changed is followed as written;
   any other is a hint to check. The model that wrote it is recorded but does not decide. What the user wrote is
   respected, or asked about when unclear.
-- **Updated as you go.** After `open`, each finished item is moved to "Done" in the same turn, so you can clear at any
+- **Updated as you go.** After `open`, each finished item is moved to the done log in the same turn, so you can clear at any
   moment.
 - **Absolute paths only.** A bare filename is worthless to a session with a different working directory.
 

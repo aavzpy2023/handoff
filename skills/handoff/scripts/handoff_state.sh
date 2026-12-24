@@ -8,7 +8,12 @@
 #                                  date its MEMORY.md line; TEXT replaces the line's
 #                                  hook (adding the line if missing), "" removes it
 #   handoff_state.sh check [dir]   print the verdict, what changed, and live tmux jobs
-#   handoff_state.sh open  [dir]   check, then print the note
+#   handoff_state.sh open  [dir]   check, then print the latest finished items and the note
+#   handoff_state.sh done TAG TEXT [dir]
+#                                  add a dated line to handoff-done.md, and warn if the
+#                                  note still carries [TAG]
+#   handoff_state.sh find WORDS [dir]
+#                                  look for WORDS in the finished items and in the note
 #
 # Verdicts: same | old (unchanged, but saved over HANDOFF_MAX_HOURS ago) |
 #           changed | unknown (no usable stamp) | none (no note)
@@ -22,8 +27,21 @@ if [ "$cmd" = stamp ] && [ "${1:-}" = --hook ]; then
   hook=$2 hook_given=1
   shift 2
 fi
+tag='' text='' words=''
+if [ "$cmd" = done ]; then
+  [ $# -ge 2 ] || { echo "usage: done TAG TEXT [dir]" >&2; exit 2; }
+  tag=$(printf '%s' "$1" | tr -d '[]' | tr '[:upper:]' '[:lower:]')
+  text=$(printf '%s' "$2" | tr '\n' ' ')
+  case $tag in ''|*[!a-z0-9._-]*) echo "bad tag: use letters, digits, '.', '_' and '-'" >&2; exit 2 ;; esac
+  [ -n "$text" ] || { echo "the text is empty" >&2; exit 2; }
+  shift 2
+elif [ "$cmd" = find ]; then
+  case ${1:-} in *[![:space:]]*) words=$1 ;; *) echo "usage: find WORDS [dir]" >&2; exit 2 ;; esac
+  shift
+fi
 dir=${1:-$PWD}
 max_hours=${HANDOFF_MAX_HOURS:-24}
+max_kb=${HANDOFF_MAX_KB:-12}
 
 [ -d "$dir" ] || { echo "no such directory: $dir" >&2; exit 2; }
 dir=$(cd "$dir" && pwd) || exit 2
@@ -32,6 +50,7 @@ if root=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null); then kind=git; e
 # Claude Code names a project folder after its path, every other character as "-".
 slug=$(printf '%s' "$root" | sed 's/[^A-Za-z0-9]/-/g')
 note="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$slug/memory/handoff-pending.md"
+done_log="$(dirname "$note")/handoff-done.md"
 
 git_hash() {
   {
@@ -95,6 +114,93 @@ index_note() {
   echo "index: $(grep -F '](handoff-pending.md)' "$index" || echo 'no pending line')"
 }
 
+# Past the limit `open` gets cut by the tool that prints it, and the reader misses the end.
+size_warning() {
+  local bytes
+  bytes=$(wc -c < "$note")
+  [ "$bytes" -le $((max_kb * 1024)) ] ||
+    echo "size: $((bytes / 1024)) KB, over the $max_kb KB limit: move finished items out with \`done\`, and long detail to its own file"
+}
+
+append_line() { # file, line
+  if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then echo >> "$1"; fi
+  printf '%s\n' "$2" >> "$1"
+}
+
+log_done() {
+  local index line left
+  index="$(dirname "$note")/MEMORY.md"
+  mkdir -p "$(dirname "$note")" || exit 1
+  [ -f "$done_log" ] || cat > "$done_log" <<'HEAD'
+---
+name: handoff-done
+description: Finished and rejected items of this project, one dated line each. Search it by [tag] or word, do not read it whole.
+metadata:
+  type: project
+---
+
+HEAD
+  line="- $(date +%F) [$tag] $text"
+  append_line "$done_log" "$line"
+  echo "logged: $line"
+  grep -qF '](handoff-done.md)' "$index" 2>/dev/null ||
+    append_line "$index" '- [Done log](handoff-done.md) — finished items, one line each; to know whether something was already done, search here first'
+  [ -f "$note" ] || return 0
+  left=$(grep -nF "[$tag]" "$note" | cut -c1-160)
+  [ -z "$left" ] || printf 'still in the note, remove what is finished:\n%s\n' "$left"
+  return 0
+}
+
+recent_done() {
+  local total
+  [ -f "$done_log" ] || return 0
+  total=$(grep -c '^- ' "$done_log")
+  [ "$total" -gt 0 ] || return 0
+  echo "--- finished, latest $((total < 10 ? total : 10)) of $total (search the rest with \`find\`)"
+  grep '^- ' "$done_log" | tail -10 | cut -c1-300
+}
+
+# An item spans several lines, so words are matched against the whole item and its
+# first line is printed. mode `all` wants every word; `some`, at least half of them.
+search() { # file, mode
+  [ -f "$1" ] || return 0
+  WORDS=$words MODE=$2 awk '
+    function flush(   i, low, hits) {
+      low = tolower(item)
+      for (i in want) if (index(low, want[i])) hits++
+      if (hits && (ENVIRON["MODE"] == "all" ? hits == total : hits * 2 >= total))
+        print start ": " substr(first, 1, 400)
+      item = ""
+    }
+    BEGIN {
+      n = split(tolower(ENVIRON["WORDS"]), raw, /[[:space:]]+/)
+      for (i = 1; i <= n; i++) if (raw[i] != "") want[++total] = raw[i]
+    }
+    NR == 1 && $0 == "---" { front = 1; next }
+    front { if ($0 == "---") front = 0; next }
+    /^<!-- handoff-state / { next }
+    /^(#|- |[0-9]+\. )/ { flush(); first = $0; start = NR }
+    { if (item == "") { first = $0; start = NR } item = item " " $0 }
+    END { flush() }
+  ' "$1" | tail -10
+}
+
+find_item() {
+  local mode in_done='' in_note=''
+  for mode in all some; do
+    in_done=$(search "$done_log" $mode) in_note=$(search "$note" $mode)
+    [ -n "$in_done$in_note" ] && break
+  done
+  if [ -z "$in_done$in_note" ]; then
+    echo "no match in the finished items nor in the note: check it on the machine"
+    return
+  fi
+  [ "$mode" = some ] && echo "(partial matches: not every word was found)"
+  [ -n "$in_done" ] && printf 'finished (newest last):\n%s\n' "$in_done"
+  [ -n "$in_note" ] && printf 'in the note:\n%s\n' "$in_note"
+  return 0
+}
+
 check() {
   local verdict=same detail='' hours='' head
   if [ ! -f "$note" ]; then echo "verdict: none ($note)"; return; fi
@@ -122,13 +228,16 @@ check() {
   fi
   echo "verdict: $verdict${hours:+ (saved ${hours}h ago)}"
   [ -n "$detail" ] && printf 'changed since:\n%s\n' "$detail"
+  size_warning
   echo "tmux: $(tmux ls -F '#S' 2>/dev/null | paste -sd, - | grep . || echo none)"
 }
 
 case $cmd in
   path)  echo "$note" ;;
-  stamp) stamp_note; index_note ;;
+  stamp) stamp_note; index_note; size_warning ;;
+  done)  log_done ;;
+  find)  find_item ;;
   check) check ;;
-  open)  check; [ -f "$note" ] && { echo "--- $note"; cat "$note"; } ;;
-  *)     sed -n '2,15s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  open)  check; recent_done; [ -f "$note" ] && { echo "--- $note"; cat "$note"; } ;;
+  *)     sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

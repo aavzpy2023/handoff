@@ -1,7 +1,7 @@
 {
   "name": "handoff",
   "displayName": "Handoff",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Write a session's open state into project memory before the context is cleared, and reopen the next session from that note.",
   "author": {
     "name": "aavzpy2023",

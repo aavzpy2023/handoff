@@ -66,4 +66,44 @@ stamp --hook '' "$repo"; index_is "index: empty hook removes the line" "- [A](a.
 - [B](b.md) — y
 $(line "$today" back)"
 
+has() { # name, text, wanted fixed string
+  case $2 in *"$3"*) echo "ok   $1" ;; *) echo "FAIL $1: no '$3' in: $2"; fails=$((fails + 1)) ;; esac
+}
+hasnt() {
+  case $2 in *"$3"*) echo "FAIL $1: '$3' in: $2"; fails=$((fails + 1)) ;; *) echo "ok   $1" ;; esac
+}
+fresh="$tmp/fresh"; mkdir -p "$fresh"
+mem=$(dirname "$(bash "$script" path "$fresh")")
+hs() { bash "$script" "$@" "$fresh" 2>&1; }
+has "find: nothing logged yet" "$(hs find anything)" "no match"
+has "done: works with no memory folder" "$(hs done first 'one thing')" "logged: - $today [first] one thing"
+has "done: indexed" "$(cat "$mem/MEMORY.md")" "](handoff-done.md)"
+printf '# note\n\n## Open items\n### [step-14] Export as CSV\nstill to be run\n### [figs] Draw the sales\nchart of the full year\n' > "$mem/handoff-pending.md"
+out=$(hs done '[Step-14]' $'validated & "scored"\ncommit \\1 $x')
+has "done: tag normalised, text kept on one line" "$out" "[step-14] validated & \"scored\" commit \\1 \$x"
+has "done: warns when the note keeps the tag" "$out" "4:### [step-14]"
+hasnt "done: silent about other tags" "$(hs done other 'x y')" "still in the note"
+[ "$(grep -c 'handoff-done.md' "$mem/MEMORY.md")" = 1 ] && echo "ok   done: indexed once" || { echo "FAIL done index repeated"; fails=$((fails + 1)); }
+printf -- '- 2026-01-01 [cut] no newline' >> "$mem/handoff-done.md"; hs done after 'z' >/dev/null
+has "done: a missing final newline does not join lines" "$(tail -1 "$mem/handoff-done.md")" "- $today [after] z"
+bash "$script" done 'two words' text "$fresh" >/dev/null 2>&1; [ $? = 2 ] && echo "ok   done: bad tag refused" || { echo "FAIL bad tag"; fails=$((fails + 1)); }
+bash "$script" done only-a-tag >/dev/null 2>&1; [ $? = 2 ] && echo "ok   done: text required" || { echo "FAIL text required"; fails=$((fails + 1)); }
+bash "$script" find ' ' "$fresh" >/dev/null 2>&1; [ $? = 2 ] && echo "ok   find: words required" || { echo "FAIL words required"; fails=$((fails + 1)); }
+out=$(hs find 'STEP-14')
+has "find: finished, any case" "$out" "[step-14] validated"
+has "find: also shows what the note keeps" "$out" "in the note:"
+has "find: words spread over an item's lines" "$(hs find 'sales full')" "6: ### [figs]"
+hasnt "find: every word found means no partial label" "$(hs find 'sales full')" "partial"
+has "find: falls back to partial matches" "$(hs find 'sales unicorn')" "partial"
+has "find: no match" "$(hs find 'unicorn')" "no match"
+hasnt "find: the header is not searched" "$(hs find 'metadata')" "metadata:"
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do hs done "n$i" "item $i" >/dev/null; done
+out=$(hs open)
+has "open: shows the latest finished items" "$out" "[n12] item 12"
+hasnt "open: not the whole log" "$out" "[n2] item 2"
+has "open: still prints the note" "$out" "## Open items"
+hasnt "size: quiet under the limit" "$(hs stamp)" "size:"
+has "size: stamp warns" "$(HANDOFF_MAX_KB=0 hs stamp)" "size:"
+has "size: open warns" "$(HANDOFF_MAX_KB=0 hs open)" "size:"
+
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
