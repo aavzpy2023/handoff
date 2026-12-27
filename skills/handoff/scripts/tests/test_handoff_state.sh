@@ -106,5 +106,29 @@ has "open: still prints the note" "$out" "## Open items"
 hasnt "size: quiet under the limit" "$(hs stamp)" "size:"
 has "size: stamp warns" "$(HANDOFF_MAX_KB=0 hs stamp)" "size:"
 has "size: open warns" "$(HANDOFF_MAX_KB=0 hs open)" "size:"
+hasnt "size: stamp does not promise a printed note" "$(HANDOFF_MAX_KB=0 hs stamp)" "printed below"
+hasnt "size: check does not promise one either" "$(HANDOFF_MAX_KB=0 hs check)" "printed below"
+has "size: open sends the reader to the end of the note" "$(HANDOFF_MAX_KB=0 hs open)" "read it to the end"
+
+# The index is what makes a lost item visible when the note below it is cut. Only the
+# index is examined: the note itself is printed under it, and holds every line anyway.
+only_index() { printf '%s\n' "$1" | awk '/^--- [0-9]+ items/ { on = 1 } /^--- \// { on = 0 } on'; }
+out=$(hs open)
+has "index: counts the note's items" "$(only_index "$out")" "--- 2 items in the note"
+has "index: lists them" "$(only_index "$out")" "### [figs] Draw the sales"
+hasnt "index: not the body of an item" "$(only_index "$out")" "still to be run"
+first=$(printf '%s\n' "$out" | grep -n -- '--- 2 items' | cut -d: -f1)
+dump=$(printf '%s\n' "$out" | grep -n -- "--- $mem/handoff-pending.md" | cut -d: -f1)
+[ -n "$first" ] && [ -n "$dump" ] && [ "$first" -lt "$dump" ] &&
+  echo "ok   index: printed before the note, so a cut does not take it" ||
+  { echo "FAIL index after the note: $first vs $dump"; fails=$((fails + 1)); }
+printf '# note\n\n## Open items\n- [a] first\n- plain bullet, no tag\n- **[b]** bold tag\n- see [[a-memory]] for the rest\n' > "$mem/handoff-pending.md"
+out=$(only_index "$(hs open)")
+has "index: a bullet item counts too" "$out" "--- 2 items in the note"
+has "index: a bold tag is an item" "$out" "- **[b]** bold tag"
+hasnt "index: a bullet without a tag is not an item" "$out" "plain bullet"
+hasnt "index: a wikilink is not a tag" "$out" "a-memory"
+printf '# note\n\nnothing is pending\n' > "$mem/handoff-pending.md"
+hasnt "index: quiet when the note has no tagged item" "$(hs open)" "items in the note"
 
 [ "$fails" = 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

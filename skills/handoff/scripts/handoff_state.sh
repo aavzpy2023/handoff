@@ -8,7 +8,7 @@
 #                                  date its MEMORY.md line; TEXT replaces the line's
 #                                  hook (adding the line if missing), "" removes it
 #   handoff_state.sh check [dir]   print the verdict, what changed, and live tmux jobs
-#   handoff_state.sh open  [dir]   check, then print the latest finished items and the note
+#   handoff_state.sh open  [dir]   check, then print the finished items, an index of the note and the note
 #   handoff_state.sh done TAG TEXT [dir]
 #                                  add a dated line to handoff-done.md, and warn if the
 #                                  note still carries [TAG]
@@ -116,10 +116,29 @@ index_note() {
 
 # Past the limit `open` gets cut by the tool that prints it, and the reader misses the end.
 size_warning() {
-  local bytes
+  local bytes advice=''
   bytes=$(wc -c < "$note")
-  [ "$bytes" -le $((max_kb * 1024)) ] ||
-    echo "size: $((bytes / 1024)) KB, over the $max_kb KB limit: move finished items out with \`done\`, and long detail to its own file"
+  [ "$bytes" -le $((max_kb * 1024)) ] && return 0
+  [ "$cmd" = open ] && advice="the note printed below may be cut, so read it to the end and check every item of the index against it; "
+  echo "size: $((bytes / 1024)) KB, over the $max_kb KB limit: ${advice}move finished items out with \`done\`, and long detail to its own file"
+}
+
+# The note is printed whole, and a long one is cut by the tool that prints it or skimmed
+# by its reader. This index goes first, so it survives the cut and a missing item shows up.
+note_index() {
+  [ -f "$note" ] || return 0
+  awk '
+    NR == 1 && $0 == "---" { front = 1; next }
+    front { if ($0 == "---") front = 0; next }
+    /^<!-- handoff-state / { next }
+    /^#+[[:space:]]/ || /^[-*][[:space:]]+\*{0,2}\[[A-Za-z0-9][A-Za-z0-9._-]*\]/ {
+      if ($0 ~ /^([-*]|#+)[[:space:]]+\*{0,2}\[[A-Za-z0-9][A-Za-z0-9._-]*\]/) items++
+      out = out substr($0, 1, 160) "\n"
+    }
+    END {
+      if (items) printf "--- %d items in the note; each one reaches the agenda or is dropped out loud\n%s", items, out
+    }
+  ' "$note"
 }
 
 append_line() { # file, line
@@ -238,6 +257,6 @@ case $cmd in
   done)  log_done ;;
   find)  find_item ;;
   check) check ;;
-  open)  check; recent_done; [ -f "$note" ] && { echo "--- $note"; cat "$note"; } ;;
+  open)  check; recent_done; note_index; [ -f "$note" ] && { echo "--- $note"; cat "$note"; } ;;
   *)     sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

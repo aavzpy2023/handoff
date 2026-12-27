@@ -124,6 +124,9 @@ daemon, no service.
   (`HANDOFF_MAX_KB` changes it).
 - **Tags tie them together.** `handoff_state.sh done` logs an item and shows the lines of the note that still carry its
   tag; `find` searches both files. The log only grows: a change is a new line, and the newest one counts.
+- **An index before the note, so a lost item shows up.** `open` prints the count and the first line of every item ahead
+  of the note itself. A warning about size is easy to pass over, and a note that is cut, or merely long, loses its last
+  items in silence; a count that does not match the agenda is not silent.
 - **Nothing open, nothing announced.** When the last item closes, the note's line in `MEMORY.md` goes too, so the next
   session is not sent to an empty note.
 - **Trust the evidence, not the author.** A `how` that was run and whose files have not changed is followed as written;

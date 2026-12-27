@@ -108,6 +108,11 @@ Before stamping, look for entries that contradict each other ("launched" and "fi
 longer note is cut when it is printed and the reader misses its end. Move finished items out,
 and move long detail to the file it belongs to or to its own memory file, leaving the path.
 
+**One item, one heading or one top-level bullet that starts with its tag**, because that is
+what `open` indexes. An item hidden inside another's prose is not indexed and is read by
+nobody. Anything parked on purpose is not an open item: it goes to its own memory file with
+a line in the note saying where, or nowhere at all.
+
 #### Closing an item
 
 Finished, settled by the user, or tried and rejected, it goes to the done log:
@@ -191,9 +196,15 @@ ending, and inventing a command that "clears the context" is not.
 ## Mode: open
 
 1. Run `bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh open`. One call prints the verdict, what
-   changed, the live tmux sessions and the note. If there is no note, say so and ask what
-   to work on — do not reconstruct a handoff from the git log. If the user wants to see
-   another repo's pending items, they open a session from that repo.
+   changed, the live tmux sessions, an index of the note's items and the note. If there is no
+   note, say so and ask what to work on — do not reconstruct a handoff from the git log. If the
+   user wants to see another repo's pending items, they open a session from that repo.
+
+   **The index is the checklist, and the count at its head is the one to honour.** It is
+   printed before the note so that it survives a cut, which is the only way to notice that an
+   item never arrived. Work from it: `--- 12 items` means twelve items are accounted for in
+   step 3, each presented or dropped out loud. An item missing from the printed note was cut,
+   so read it from the file (`sed -n` on its line) rather than passing over it.
 2. **Verify only what the verdict asks for.** The saving is here: the note was checked
    against the machine when it was written.
 
@@ -204,15 +215,19 @@ ending, and inventing a command that "clears the context" is not.
    | `changed` | only the items that touch the listed files or commits |
    | `unknown` (no stamp) | every item, as the note recorded it |
 
-   A `size:` line means the printed note may be cut: read the file itself to the end, and
-   offer to prune it.
+   A `size:` line means the printed note may be cut: read the file itself to the end, check
+   it against the index, and offer to prune it. A note past the limit is where items get
+   lost, so say so instead of working around it.
 
    Whatever the verdict, compare the jobs named in the note with the `tmux` line already
    printed. The script does not see git-ignored files: if an item rests on one, check that
    file when the item is started. An item already done is dropped with one word, not
    presented as pending.
 3. Present what survived as a short agenda, most consequential first, with the blocked
-   items and their pending decisions last, batched into one question.
+   items and their pending decisions last, batched into one question. **Every tag of the
+   index appears**, either as a line of the agenda or as one clause saying it is dropped and
+   why (done, parked, belongs to another repo). Folding several items into one line hides
+   them: the user cannot ask for what they are not shown.
 4. **When an item is started, decide how far to trust its `how`.** Trust comes from evidence,
    not from which model signed it; the model's name is only a record.
 
