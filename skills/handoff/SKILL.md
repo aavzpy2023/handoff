@@ -56,7 +56,10 @@ If a folder does not exist, find it instead of guessing — `ls ~/.claude/projec
 on the repo's folder name — and only create it if there is genuinely none.
 
 The note is an ordinary memory file, so the next session loads its index line
-automatically. That is the whole mechanism: no hook, no daemon.
+automatically. That is the whole mechanism: no daemon, and no hook is needed.
+
+A user may have turned on the optional `autosave_hook.py`. Its message, `[handoff autosave]`, arrives
+at the end of a turn and is a request for `save`: follow it, with the limits it sets.
 
 ## Mode: save
 

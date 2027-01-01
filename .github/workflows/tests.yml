@@ -6,3 +6,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: bash skills/handoff/scripts/tests/test_handoff_state.sh
+      - run: bash skills/handoff/scripts/tests/test_autosave_hook.sh

@@ -103,8 +103,8 @@ flowchart LR
     L -.->|searched when asked<br/>if something is done| W2
 ```
 
-Both are ordinary Claude Code memory files, so the next session sees their lines in the index on its own. No hook, no
-daemon, no service.
+Both are ordinary Claude Code memory files, so the next session sees their lines in the index on its own. No
+daemon, no service, and no hook unless you want the automatic save below.
 
 - **Checked, not guessed.** The conversation is wrong about anything that moved after it was said. Branches, jobs and
   paths are read from the machine when the note is written.
@@ -138,6 +138,28 @@ daemon, no service.
 
 </details>
 
+## Save by itself in long sessions (optional)
+
+With this hook, when a task ends and the context is past 175k tokens, Claude saves the note in that same turn. You only
+type `/clear`. Saving right then is also cheaper than coming back later to ask for it, when the conversation may have left
+the prompt cache and has to be read again in full.
+
+It needs Python 3 and the skill linked as shown in the next section. Add it to `~/.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "python3 ~/.claude/skills/handoff/scripts/autosave_hook.py", "timeout": 10 }] }
+    ]
+  }
+}
+```
+
+After the first save it asks again only when the context has grown by 20k more, so short questions do not trigger it. Change
+the two numbers with `HANDOFF_AUTOSAVE_TOKENS` (`0` turns it off) and `HANDOFF_AUTOSAVE_STEP`. Lower the first one if your
+model's window is 200k: it may compact the conversation before 175k.
+
 ## Install without the plugin
 
 With [Git](https://git-scm.com/downloads) installed, clone it and link the skill, so that `git pull` updates it:
@@ -151,7 +173,8 @@ ln -s "$PWD/handoff/skills/ho" ~/.claude/skills/ho   # optional: /ho save, /ho o
 
 `/ho` is a short alias of `/handoff`. With the plugin it carries the plugin's prefix, `/handoff:ho`.
 
-Run its tests with `bash handoff/skills/handoff/scripts/tests/test_handoff_state.sh`.
+Run its tests with `bash handoff/skills/handoff/scripts/tests/test_handoff_state.sh` and `test_autosave_hook.sh`, in the
+same folder.
 
 ## Works well with
 
