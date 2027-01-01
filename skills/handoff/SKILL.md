@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Write the session's open state into project memory as a handoff note so the context can be cleared without losing the thread, and reopen from that note in the next session. Use it when the user is about to clear the context, asks to write down what is left, wants a checkpoint or a handoff before stopping, or starts a session asking what was pending, or asks whether something was already done - "/handoff", "anota lo que queda", "voy a hacer clear", "guarda el estado antes de limpiar", "qué quedó pendiente", "retoma lo pendiente", "eso ya se hizo?". Not for saving a durable preference or decision (that is an ordinary memory write), and not for recalling arbitrary past sessions (that is claude-brain).
+description: Write the session's open state into project memory as a handoff note so the context can be cleared without losing the thread, and reopen from that note in the next session. Use it when the user is about to clear the context, asks to write down what is left, wants a checkpoint or a handoff before stopping, or starts a session asking what was pending, or asks whether something was already done - "/handoff", "anota lo que queda", "voy a hacer clear", "guarda el estado antes de limpiar", "qué quedó pendiente", "retoma lo pendiente", "eso ya se hizo?". Also sets the context size that triggers the automatic save ("/handoff limit 100k"). Not for saving a durable preference or decision (that is an ordinary memory write), and not for recalling arbitrary past sessions (that is claude-brain).
 ---
 
 # Handoff
@@ -60,6 +60,11 @@ automatically. That is the whole mechanism: no daemon, and no hook is needed.
 
 A user may have turned on the optional `autosave_hook.py`. Its message, `[handoff autosave]`, arrives
 at the end of a turn and is a request for `save`: follow it, with the limits it sets.
+
+**`limit 100k`, or the user says at what size to save by itself** ("hoy guarda a los 100k"): this is neither mode. Run
+`bash ${CLAUDE_SKILL_DIR}/scripts/handoff_state.sh limit 100k`, report the line it prints, and stop there.
+It also takes `off`, `default` and nothing (print the current one). It holds for every project of this machine, open
+sessions included, until it is changed. If no `Stop` hook in the settings runs `autosave_hook.py`, say that it has no effect.
 
 ## Mode: save
 

@@ -1,7 +1,7 @@
 ---
 name: ho
-description: Short alias of the handoff skill - "/ho save" and "/ho open".
-argument-hint: "[save|open]"
+description: Short alias of the handoff skill - "/ho save", "/ho open" and "/ho limit 100k".
+argument-hint: "[save|open|limit 100k]"
 disable-model-invocation: true
 ---
 

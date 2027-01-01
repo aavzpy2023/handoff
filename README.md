@@ -156,9 +156,18 @@ It needs Python 3 and the skill linked as shown in the next section. Add it to `
 }
 ```
 
-After the first save it asks again only when the context has grown by 20k more, so short questions do not trigger it. Change
-the two numbers with `HANDOFF_AUTOSAVE_TOKENS` (`0` turns it off) and `HANDOFF_AUTOSAVE_STEP`. Lower the first one if your
-model's window is 200k: it may compact the conversation before 175k.
+Change the size whenever the work changes, without restarting anything:
+
+| You type | What happens |
+|---|---|
+| `/handoff limit 100k` | Saves past 100k, in every project of this computer, until you change it |
+| `/handoff limit` | Shows the current size |
+| `/handoff limit off` | Stops saving by itself |
+| `/handoff limit default` | Goes back to 175k |
+
+Use a lower one if your model's window is 200k: it may compact the conversation before 175k. After the first save it asks
+again only when the context has grown by 20k more, so short questions do not trigger it. Two environment variables set the
+starting values: `HANDOFF_AUTOSAVE_TOKENS` and `HANDOFF_AUTOSAVE_STEP`.
 
 ## Install without the plugin
 

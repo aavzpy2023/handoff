@@ -2,8 +2,9 @@
 """Optional Stop hook: past a context size, have Claude save the handoff note in the turn
 that finishes the task, while the conversation is still in the prompt cache.
 
-It asks once when the context passes HANDOFF_AUTOSAVE_TOKENS (175000; 0 turns it off), and
-again only after HANDOFF_AUTOSAVE_STEP (20000) more tokens, so short turns cost nothing.
+It asks once when the context passes the limit, and again only after HANDOFF_AUTOSAVE_STEP
+(20000) more tokens, so short turns cost nothing. The limit is the one saved by
+`handoff_state.sh limit`, else HANDOFF_AUTOSAVE_TOKENS, else 175000; 0 turns it off.
 Silent on any error: a reminder is never worth a broken reply.
 """
 import json
@@ -28,6 +29,15 @@ Use the `handoff` skill, mode save (follow it directly if it is already loaded),
 Close with the open items as a short list and that they can clear now. Do not repeat the answer you already gave."""
 FIRST = "Before stopping, leave its open state written down."
 AGAIN = "The note was last saved at {then}k: bring it up to date with what happened since, nothing else."
+
+
+def read_limit() -> int:
+    # Read at every turn, so that a new limit also reaches the sessions already open.
+    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        return int((config / "handoff-autosave-tokens").read_text())
+    except (OSError, ValueError):
+        return int(os.environ.get("HANDOFF_AUTOSAVE_TOKENS") or 175_000)
 
 
 def read_turn(transcript: Path) -> tuple[int, str]:
@@ -89,7 +99,7 @@ def main() -> None:
     try:
         out = decide(
             json.load(sys.stdin),
-            int(os.environ.get("HANDOFF_AUTOSAVE_TOKENS") or 175_000),
+            read_limit(),
             int(os.environ.get("HANDOFF_AUTOSAVE_STEP") or 20_000),
             Path(tempfile.gettempdir()) / f"handoff-autosave-{Path.home().name}",
         )

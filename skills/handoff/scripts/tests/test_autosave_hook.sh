@@ -3,7 +3,9 @@
 set -u
 hook="$(cd "$(dirname "$0")/.." && pwd)/autosave_hook.py"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
-export TMPDIR="$tmp"
+export TMPDIR="$tmp" CLAUDE_CONFIG_DIR="$tmp/config"
+mkdir "$CLAUDE_CONFIG_DIR"
+limit() { bash "$(dirname "$hook")/handoff_state.sh" limit "$@"; }
 unset HANDOFF_AUTOSAVE_TOKENS HANDOFF_AUTOSAVE_STEP
 fails=0
 t="$tmp/t.jsonl"
@@ -42,6 +44,28 @@ quiet "a subagent's context is not counted" "$(stop)"
 rm -rf "$tmp"/handoff-autosave-*
 quiet "0 turns it off" "$(HANDOFF_AUTOSAVE_TOKENS=0 stop)"
 asks "the limit can be changed" "$(HANDOFF_AUTOSAVE_TOKENS=100000 stop)"
+says() { case $2 in *"$3"*) echo "ok   $1" ;; *) echo "FAIL $1: $2"; fails=$((fails + 1)) ;; esac; }
+rm -rf "$tmp"/handoff-autosave-*
+says "the default limit" "$(limit)" "175000 tokens (default)"
+says "the variable is reported" "$(HANDOFF_AUTOSAVE_TOKENS=90000 limit)" "90000 tokens (from HANDOFF"
+says "a saved limit" "$(limit 200K)" "200000 tokens (set with limit)"
+quiet "a raised limit holds in an open session" "$(stop)"
+quiet "the saved limit wins over the variable" "$(HANDOFF_AUTOSAVE_TOKENS=100000 stop)"
+limit 100000 > /dev/null
+asks "a lowered limit acts at the next stop" "$(stop)"
+for bad in 100 5k 0 abc -5k 1.5k k 08k 99999999999999999999k; do
+  limit "$bad" > /dev/null 2>&1; says "limit $bad is refused" "$?" 2
+done
+says "a refused limit changes nothing" "$(limit)" "100000 tokens"
+rm -rf "$tmp"/handoff-autosave-*
+says "off" "$(limit off)" "limit: off"
+quiet "off is silent" "$(stop)"
+says "back to the default" "$(limit default)" "175000 tokens (default)"
+asks "the default acts again" "$(stop)"
+rm -rf "$tmp"/handoff-autosave-*
+echo nonsense > "$CLAUDE_CONFIG_DIR/handoff-autosave-tokens"
+asks "a damaged file falls back to the default" "$(stop)"
+rm -f "$CLAUDE_CONFIG_DIR/handoff-autosave-tokens"
 quiet "a missing transcript is silent" "$(echo '{"session_id":"s1","transcript_path":"/none"}' | python3 "$hook" 2>&1)"
 quiet "a broken payload is silent" "$(echo nonsense | python3 "$hook" 2>&1)"
 

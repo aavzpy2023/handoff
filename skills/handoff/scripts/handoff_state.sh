@@ -14,6 +14,9 @@
 #                                  note still carries [TAG]
 #   handoff_state.sh find WORDS [dir]
 #                                  look for WORDS in the finished items and in the note
+#   handoff_state.sh limit [100k | off | default]
+#                                  context size at which autosave_hook.py asks for a save, in
+#                                  every project of this machine; with no value, print it
 #
 # Verdicts: same | old (unchanged, but saved over HANDOFF_MAX_HOURS ago) |
 #           changed | unknown (no usable stamp) | none (no note)
@@ -21,6 +24,29 @@ set -u
 
 cmd=${1:-}
 [ $# -gt 0 ] && shift
+
+if [ "$cmd" = limit ]; then
+  file="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/handoff-autosave-tokens"
+  value=$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')
+  case $value in
+    '') ;;
+    off) echo 0 > "$file" || exit 1 ;;
+    default) rm -f "$file" ;;
+    *)
+      number=${value%k}
+      case $number in ''|0*|*[!0-9]*|????????*) number=0 ;; esac
+      [ "$value" = "${value%k}" ] || number=$((number * 1000))
+      # A bare 100 is a forgotten "k", and would ask for a save in every turn.
+      [ "$number" -ge 10000 ] || { echo "usage: limit [100k | 100000 | off | default], from 10k up" >&2; exit 2; }
+      echo "$number" > "$file" || exit 1 ;;
+  esac
+  if [ -s "$file" ]; then now=$(cat "$file") from="set with limit"
+  elif [ -n "${HANDOFF_AUTOSAVE_TOKENS:-}" ]; then now=$HANDOFF_AUTOSAVE_TOKENS from="from HANDOFF_AUTOSAVE_TOKENS"
+  else now=175000 from=default; fi
+  [ "$now" = 0 ] && echo "autosave limit: off ($from)" || echo "autosave limit: $now tokens ($from)"
+  exit 0
+fi
+
 hook='' hook_given=0
 if [ "$cmd" = stamp ] && [ "${1:-}" = --hook ]; then
   [ $# -ge 2 ] || { echo "--hook needs a value (\"\" removes the line)" >&2; exit 2; }
@@ -258,5 +284,5 @@ case $cmd in
   find)  find_item ;;
   check) check ;;
   open)  check; recent_done; note_index; [ -f "$note" ] && { echo "--- $note"; cat "$note"; } ;;
-  *)     sed -n '2,20s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  *)     sed -n '2,23s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
